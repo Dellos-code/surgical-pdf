@@ -1,0 +1,43 @@
+# Read-only search of public Q&A sites. It never posts anywhere: no secrets, no write permission.
+name: radar
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days back to search (1-365)"
+        default: "30"
+  # Off by default. Uncomment to get a digest every Monday at 06:17 UTC:
+  # schedule:
+  #   - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Search Hacker News and Stack Overflow
+        env:
+          DAYS: ${{ inputs.days || '30' }}
+        run: python scripts/demand_radar.py --days "$DAYS" --output radar.md
+
+      - name: Show the digest in the run summary
+        if: always() && hashFiles('radar.md') != ''
+        run: cat radar.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('radar.md') != ''
+        with:
+          name: demand-radar
+          path: radar.md

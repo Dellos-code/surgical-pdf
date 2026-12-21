@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>surgical-pdf: pixel-verified in-place PDF editing (Python CLI + MCP server)</title>
+<meta name="description" content="Replace a formula, code listing or figure inside an existing PDF as vector content, then verify pixel by pixel that nothing else changed. Python CLI and MCP server.">
+<link rel="canonical" href="https://dellos-code.github.io/surgical-pdf/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="surgical-pdf">
+<meta property="og:title" content="surgical-pdf: pixel-verified in-place PDF editing (Python CLI + MCP server)">
+<meta property="og:description" content="Replace a formula, code listing or figure inside an existing PDF as vector content, then verify pixel by pixel that nothing else changed. Python CLI and MCP server.">
+<meta property="og:url" content="https://dellos-code.github.io/surgical-pdf/">
+<meta property="og:image" content="https://dellos-code.github.io/surgical-pdf/og-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A figure in a PDF before and after the edit: the arrow now points towards the minimum, everything else is identical.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="surgical-pdf: pixel-verified in-place PDF editing (Python CLI + MCP server)">
+<meta name="twitter:description" content="Replace a formula, code listing or figure inside an existing PDF as vector content, then verify pixel by pixel that nothing else changed. Python CLI and MCP server.">
+<meta name="twitter:image" content="https://dellos-code.github.io/surgical-pdf/og-preview.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23fff'/%3E%3Cpath d='M7 9h18M7 23h18' stroke='%2315181c' stroke-width='3'/%3E%3Cpath d='M7 16h18' stroke='%239b1c1c' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "surgical-pdf",
+  "description": "Python CLI and MCP server for in-place PDF editing: replaces formulas, code listings and figures as vector content and verifies pixel by pixel that nothing else changed.",
+  "url": "https://dellos-code.github.io/surgical-pdf/",
+  "image": "https://dellos-code.github.io/surgical-pdf/og-preview.png",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "softwareRequirements": "Python 3.10 or later; Chrome or Chromium",
+  "downloadUrl": "https://pypi.org/project/surgical-pdf/",
+  "installUrl": "https://dellos-code.github.io/surgical-pdf/#install",
+  "license": "https://spdx.org/licenses/AGPL-3.0-only.html",
+  "isAccessibleForFree": true,
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "sameAs": ["https://github.com/Dellos-code/surgical-pdf"]
+}
+</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <strong><a href="./">surgical-pdf</a></strong>
+    <nav aria-label="Main">
+      <a href="./#install">Install</a>
+      <a href="./#workflow">Workflow</a>
+      <a href="./#internals">Internals</a>
+      <a href="./#license">License</a>
+      <a href="https://github.com/Dellos-code/surgical-pdf">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Pixel-verified <span class="nb">in-place</span> PDF editing</h1>
+    <p class="lede">A Python CLI and MCP server that replaces a formula, a code listing or a figure inside a finished PDF, then checks the written file to prove that nothing else on any page changed.</p>
+    <div class="copy narrow"><pre tabindex="0"><code>pip install surgical-pdf</code></pre></div>
+    <p class="muted">Python 3.10+. Setup for <a href="#install">Claude Code, Claude Desktop and Cursor</a> is below.</p>
+  </div>
+</section>
+
+<section class="desk" id="demo" aria-labelledby="demo-h">
+  <div class="wrap">
+    <h2 id="demo-h">The same page before and after a patch</h2>
+    <div class="tabs">
+      <div role="tablist" aria-label="Demo edits">
+        <button type="button" role="tab" id="t-fig" aria-controls="p-fig">Figure</button>
+        <button type="button" role="tab" id="t-eq" aria-controls="p-eq">Equation</button>
+        <button type="button" role="tab" id="t-code" aria-controls="p-code">Code listing</button>
+        <button type="button" role="tab" id="t-page" aria-controls="p-page">Whole page</button>
+      </div>
+
+      <div class="edit" role="tabpanel" id="p-fig" aria-labelledby="t-fig">
+        <figure class="cmp" data-crop="1048 592" data-before="11 46" data-after="11 731" data-start="88">
+          <img src="images/demo_figure_replace.png" width="1070" height="1325" alt="Before: the gradient arrow in a contour plot points away from the minimum. After: it points towards the minimum and its label has a minus sign.">
+          <figcaption>Page 3 of the demo handout. One ruler tick is 10 pt.</figcaption>
+        </figure>
+        <div class="spec">
+          <h3>The arrow pointed the wrong way</h3>
+          <p><code>figure_replace</code> paints over the drawing and places an inline SVG, measured in points. The figure stays vector.</p>
+          <pre tabindex="0"><code>{
+  "id": "descent-arrow",
+  "page": 3,
+  "mode": "figure_replace",
+  "target_rect": [147.64, 168, 447.64, 358],
+  "svg": "&lt;svg ...&gt;"
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="edit" role="tabpanel" id="p-eq" aria-labelledby="t-eq">
+        <figure class="cmp" data-crop="1298 213" data-before="11 46" data-after="11 351" data-start="70" data-narrow="420 480">
+          <img src="images/demo_box_replace.png" width="1320" height="565" loading="lazy" alt="Before: equation 3 has a plus sign in the residual update. After: the sign is a minus; equations 2 and 4 are unchanged.">
+          <figcaption>Page 1. Equation (3) is retypeset; (2) and (4) are untouched.</figcaption>
+        </figure>
+        <div class="spec">
+          <h3>Equation (3) had the wrong sign</h3>
+          <p><code>box_replace</code> removes the glyphs inside the rectangle and typesets the TeX on the old baseline. Nothing else moves.</p>
+          <pre tabindex="0"><code>{
+  "id": "eq3-sign",
+  "page": 1,
+  "mode": "box_replace",
+  "target_rect": [72, 360, 472, 398],
+  "style": "formula_display",
+  "align": "center",
+  "content": "$$r_{k+1} = r_k - \\alpha_k\\, A\\, p_k$$"
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="edit" role="tabpanel" id="p-code" aria-labelledby="t-code">
+        <figure class="cmp" data-crop="1486 282" data-before="11 52" data-after="11 425" data-start="50" data-narrow="250 980">
+          <img src="images/demo_slice_replace.png" width="1508" height="722" loading="lazy" alt="Before: a Python listing reuses a stale variable. After: one extra line refreshes it and the paragraph below has moved down by one line.">
+          <figcaption>Page 2. The fix needs one more line, so the text below moves down by exactly one line pitch.</figcaption>
+        </figure>
+        <div class="spec">
+          <h3>The listing needed one more line</h3>
+          <p><code>slice_replace</code> swaps the band between two cut lines in white space and moves the rest of the page.</p>
+          <pre tabindex="0"><code>{
+  "id": "pcg-refresh-z",
+  "page": 2,
+  "mode": "slice_replace",
+  "slice_y": [376, 436],
+  "style": "code_block",
+  "content": "```python\n        z = M_inv(r) ..."
+}</code></pre>
+        </div>
+      </div>
+
+      <div class="edit" role="tabpanel" id="p-page" aria-labelledby="t-page">
+        <figure class="cmp" data-crop="1485 2101" data-before="41 56" data-after="1568 56" data-start="50">
+          <img src="images/demo_page2_side_by_side.png" width="3095" height="2200" loading="lazy" alt="The whole second page before and after: the listing is one line longer and everything below it sits one line lower inside the same frame.">
+          <figcaption>Page 2, complete. The frame, the margins and the page number stay where they were.</figcaption>
+        </figure>
+        <div class="spec">
+          <h3>What the checks reported</h3>
+          <div class="scroll"><table>
+            <caption>Verification of the demo (3 patches on 3 pages)</caption>
+            <tbody>
+              <tr><th scope="row">Kept glyphs checked</th><td class="num">3,612</td></tr>
+              <tr><th scope="row">Kept glyphs missing or moved</th><td class="num">0</td></tr>
+              <tr><th scope="row">Unexpected glyphs</th><td class="num">0</td></tr>
+              <tr><th scope="row">Changed pixel clusters outside the patches</th><td class="num">0</td></tr>
+            </tbody>
+          </table></div>
+          <p class="muted">Reproduce it with <a href="https://github.com/Dellos-code/surgical-pdf/blob/main/examples/run_demo.sh">examples/run_demo.sh</a>, which also renders these images.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install" aria-labelledby="install-h">
+  <div class="wrap prose">
+    <h2 id="install-h">Install</h2>
+    <div class="tabs">
+      <div role="tablist" aria-label="Where to install">
+        <button type="button" role="tab" id="t-cli" aria-controls="p-cli">Command line</button>
+        <button type="button" role="tab" id="t-cc" aria-controls="p-cc">Claude Code</button>
+        <button type="button" role="tab" id="t-cd" aria-controls="p-cd">Claude Desktop</button>
+        <button type="button" role="tab" id="t-cur" aria-controls="p-cur">Cursor</button>
+      </div>
+      <div role="tabpanel" id="p-cli" aria-labelledby="t-cli">
+        <h3>Command line</h3>
+        <div class="copy"><pre tabindex="0"><code>pip install surgical-pdf
+surgical-pdf fetch-katex
+surgical-pdf doctor</code></pre></div>
+        <p><code>fetch-katex</code> downloads the pinned KaTeX release once, for math in replacements. <code>doctor</code> checks Chrome, KaTeX and the PDF engine. Or run it without installing: <code>uvx surgical-pdf doctor</code>.</p>
+      </div>
+      <div role="tabpanel" id="p-cc" aria-labelledby="t-cc">
+        <h3>Claude Code</h3>
+        <div class="copy"><pre tabindex="0"><code>claude mcp add surgical-pdf -- uvx --from "surgical-pdf[mcp]" surgical-pdf-mcp</code></pre></div>
+        <p>Add <code>--scope user</code> before the name to have it in every project.</p>
+      </div>
+      <div role="tabpanel" id="p-cd" aria-labelledby="t-cd">
+        <h3>Claude Desktop</h3>
+        <p>Settings, Developer, Edit Config opens <code>claude_desktop_config.json</code>. Add the server and restart the app:</p>
+        <div class="copy"><pre tabindex="0"><code>{
+  "mcpServers": {
+    "surgical-pdf": {
+      "command": "uvx",
+      "args": ["--from", "surgical-pdf[mcp]", "surgical-pdf-mcp"]
+    }
+  }
+}</code></pre></div>
+        <p>If the app cannot find <code>uvx</code>, use its full path (<code>which uvx</code>).</p>
+      </div>
+      <div role="tabpanel" id="p-cur" aria-labelledby="t-cur">
+        <h3>Cursor</h3>
+        <p>In <code>~/.cursor/mcp.json</code>, or <code>.cursor/mcp.json</code> for one project:</p>
+        <div class="copy"><pre tabindex="0"><code>{
+  "mcpServers": {
+    "surgical-pdf": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "surgical-pdf[mcp]", "surgical-pdf-mcp"]
+    }
+  }
+}</code></pre></div>
+      </div>
+    </div>
+    <p>Typesetting replacements needs Chrome or Chromium. Patches that only erase need neither Chrome nor KaTeX. <code>uvx</code> is part of <a href="https://docs.astral.sh/uv/">uv</a>. To let an agent touch only one folder, set <code>SURGICAL_PDF_ROOT</code> in the server's environment.</p>
+  </div>
+</section>
+
+<section id="workflow" aria-labelledby="workflow-h">
+  <div class="wrap">
+    <h2 id="workflow-h">Workflow: measure, patch, verify</h2>
+    <p class="lede">The same five operations are CLI commands for people and MCP tools for agents. <code>inspect</code>, <code>validate</code>, <code>apply</code> and <code>verify</code> take <code>--json</code>. Exit codes are 0 for success, 1 for failed checks and 2 for a usage or input error.</p>
+    <figure style="margin-block:28px">
+      <img class="shot" src="images/demo_guide_crop.png" width="2184" height="684" loading="lazy" alt="Zoomed crop of a PDF page with x and y rulers in points, a light grid, green bars in the margins where the page can be cut, and a red outline around the lines to replace.">
+      <figcaption>What <code>surgical-pdf guide</code> renders: rulers in PDF points, green bars where a cut crosses no glyph, the region to replace in red.</figcaption>
+    </figure>
+    <ol class="steps">
+      <li><div><h3>Inspect</h3><p>Fonts, sizes, frame, text column, and the glyphs a box would remove. MCP tool: <code>profile_pdf</code></p></div>
+        <pre tabindex="0"><code>surgical-pdf inspect book.pdf --page 12 --rect 247,188,258,204</code></pre></li>
+      <li><div><h3>Look with rulers</h3><p>A PNG that gives a person or a vision model exact coordinates. MCP tool: <code>render_coordinate_guide</code></p></div>
+        <pre tabindex="0"><code>surgical-pdf guide book.pdf --page 12 --crop 180,170,420,260</code></pre></li>
+      <li><div><h3>Validate</h3><p>Schema, geometry and a typesetting dry run. Writes nothing. MCP tool: <code>validate_patches</code></p></div>
+        <pre tabindex="0"><code>surgical-pdf validate book.pdf patches.json --preflight</code></pre></li>
+      <li><div><h3>Apply</h3><p>Builds the PDF and a manifest, then checks the written file. MCP tool: <code>apply_patches</code></p></div>
+        <pre tabindex="0"><code>surgical-pdf apply book.pdf patches.json -o book.fixed.pdf</code></pre></li>
+      <li><div><h3>Verify again</h3><p>Any time later, for example in CI. MCP tool: <code>verify_pdf</code></p></div>
+        <pre tabindex="0"><code>surgical-pdf verify book.pdf book.fixed.pdf</code></pre></li>
+    </ol>
+    <p>The patch format is documented in <a href="https://github.com/Dellos-code/surgical-pdf/blob/main/docs/PATCH_SPEC.md">PATCH_SPEC.md</a>.</p>
+  </div>
+</section>
+
+<section class="desk" id="internals" aria-labelledby="internals-h">
+  <div class="wrap">
+    <h2 id="internals-h">Internals</h2>
+    <div class="cols">
+      <article id="vector-editing">
+        <h3>In-place vector PDF editing without rasterizing or an OCR rebuild</h3>
+        <p>A PDF has no paragraphs to edit, only glyphs at coordinates. The usual ways out lose something: converting to Word and back re-typesets the document, OCR rebuilds it from pictures, and a white box with new text on top leaves the old text selectable and searchable underneath.</p>
+        <p>surgical-pdf removes exactly the glyphs you name, one tiny redaction at the centre of each glyph, so neighbours that touch the box survive. The replacement is typeset by headless Chrome and KaTeX, printed to a vector PDF and spliced into the page. When a fix needs more room, the content below moves down, the page shrinks slightly (never below 0.94x) or continues on an inserted page.</p>
+      </article>
+      <article id="mupdf-advance">
+        <h3>PyMuPDF &gt;= 2.0 (MuPDF 1.28.5+): text shifts after a single-glyph redaction</h3>
+        <p>Redact one glyph in the middle of a line with PyMuPDF 2.0 to 2.3 and the rest of the line slides left: the engine drops the advance of the first glyph in every removed run. PyMuPDF 1.28.2 and earlier replace it with an equivalent kerning adjustment.</p>
+        <p>The dependency is therefore pinned below 2.0. At runtime surgical-pdf also redacts one glyph in a small test page and refuses to edit if the others move, whatever version is installed. <a href="mupdf-redaction-bug.html">Affected versions, reproduction and workaround</a>.</p>
+      </article>
+      <article id="fake-bold">
+        <h3>Word fake bold (<code>2 Tr</code>) loses its stroke width after redaction</h3>
+        <p>When a font has no bold face, word processors fake one: text render mode 2 fills and strokes each glyph with a thin line, by convention 1/35 of the font size. The same MuPDF releases keep <code>2 Tr</code> but drop the line width that belongs to it, so the stroke falls back to the PDF default of 1 pt and untouched words on the page turn heavy.</p>
+        <p>surgical-pdf records the stroke width per font size before it edits, follows the graphics state of the rewritten stream and puts back any width that is missing.</p>
+      </article>
+      <article id="verification">
+        <h3>An automated pixel-by-pixel and glyph-survival gate</h3>
+        <p>The result is <code>OK</code> only if all of this holds on the file on disk:</p>
+        <ul>
+          <li>Pages without patches have byte-identical content streams.</li>
+          <li>Every kept glyph is at its predicted position, no removed glyph survived, and nothing new appeared outside the patches.</li>
+          <li>Each patched page matches, pixel for pixel, an image composed from the original page through the same layout plan.</li>
+          <li>Forbidden patterns from the spec do not occur more often than before.</li>
+          <li>The source file is unchanged, by SHA-256.</li>
+        </ul>
+        <p>If a check fails, the command lists the problems and exits with 1.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="limits" aria-labelledby="limits-h">
+  <div class="wrap">
+    <div class="narrow">
+      <h2 id="limits-h">Limits</h2>
+      <ul>
+        <li>Rotated pages are reported, not patched. Encrypted PDFs are refused.</li>
+        <li>Scanned pages have no glyphs to remove. You can cover a region and typeset over it, but there is no OCR.</li>
+        <li>New text uses system fonts chosen by class (serif, sans, mono) or by name. The document's embedded fonts are not reused.</li>
+        <li>The pixel gate compares MuPDF renderings. It shows that kept content renders the same, not that every viewer draws the replacement identically.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="desk" id="license" aria-labelledby="license-h">
+  <div class="wrap">
+    <h2 id="license-h">Licensing</h2>
+    <div class="cols">
+      <div>
+        <h3>AGPL-3.0, open source</h3>
+        <p>Free to use, modify and distribute. If you distribute it, or let users interact with a modified version over a network, you must offer them the complete corresponding source under the AGPL.</p>
+        <p><a href="https://github.com/Dellos-code/surgical-pdf/blob/main/LICENSE">License text</a></p>
+      </div>
+      <div>
+        <h3>As-is commercial license</h3>
+        <p>For closed-source products and hosted services that cannot meet the AGPL. It grants source-use rights without the copyleft obligations. It is provided as-is: no SLA and no obligation to provide support.</p>
+        <p><a href="https://github.com/Dellos-code/surgical-pdf/blob/main/COMMERCIAL_LICENSE.md">Which license do I need?</a><br>Inquiries: <a href="mailto:idellos1999@gmail.com?subject=surgical-pdf%20commercial%20license">idellos1999@gmail.com</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>surgical-pdf, AGPL-3.0-only or commercial license</span>
+    <a href="https://github.com/Dellos-code/surgical-pdf">Source</a>
+    <a href="https://github.com/Dellos-code/surgical-pdf/blob/main/docs/PATCH_SPEC.md">Patch spec</a>
+    <a href="https://github.com/Dellos-code/surgical-pdf/issues">Issues</a>
+    <a href="mupdf-redaction-bug.html">MuPDF redaction shift</a>
+  </div>
+</footer>
+</body>
+</html>

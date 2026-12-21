@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Dellos-code/surgical-pdf",
+  "title": "surgical-pdf",
+  "description": "Edit PDFs in place (formulas, code, figures) and verify pixel by pixel that nothing else changed.",
+  "version": "0.1.0",
+  "websiteUrl": "https://dellos-code.github.io/surgical-pdf/",
+  "repository": {
+    "url": "https://github.com/Dellos-code/surgical-pdf",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "surgical-pdf",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "surgical-pdf[mcp]==0.1.0",
+          "description": "The MCP SDK is an optional extra of the package."
+        },
+        {
+          "type": "positional",
+          "value": "surgical-pdf-mcp",
+          "description": "The console script that starts the stdio server."
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SURGICAL_PDF_ROOT",
+          "description": "Confine every path the tools read or write to this directory tree.",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "CHROME_PATH",
+          "description": "Chrome or Chromium binary used to typeset replacements, when it is not found automatically.",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,31 +1,44 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]  # first release with SPDX license expressions (PEP 639)
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "surgical-pdf"
 version = "0.1.0"
-description = "Surgical in-place PDF editing for humans and AI agents: replace exactly the regions you name, then prove pixel by pixel that nothing else changed."
+description = "Pixel-verified in-place PDF editing: a Python CLI and MCP server that replaces formulas, code and figures as vectors, then proves nothing else changed."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 authors = [{ name = "surgical-pdf contributors" }]
-keywords = ["pdf", "corrections", "pdf-editing", "redaction", "katex", "mcp", "ai-agents", "verification"]
+keywords = [
+    "pdf", "pdf-editor", "pdf-editing", "in-place", "vector-pdf", "redaction", "pymupdf", "mupdf", "katex",
+    "verification", "mcp", "mcp-server", "model-context-protocol", "claude-code", "ai-agents",
+]
+# No "License ::" classifier: PEP 639 replaced it with `license` above, and setuptools rejects both at once.
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
     "Topic :: Office/Business",
+    "Topic :: Printing",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Text Processing",
     "Topic :: Text Processing :: Markup",
 ]
 dependencies = [
-    "pymupdf>=1.24,<2.0",  # MuPDF >= 1.28.5 drops glyph advances on redaction
+    "pymupdf>=1.25.4,<2.0",  # 1.25.4: oldest release that passes the tests; MuPDF >= 1.28.5 drops glyph advances
     "numpy>=1.23",
     "scipy>=1.9",
 ]
@@ -39,14 +52,18 @@ surgical-pdf = "surgical_pdf.cli:main"
 surgical-pdf-mcp = "surgical_pdf.mcp_server:main"
 
 [project.urls]
-Homepage = "https://github.com/Dellos-code/surgical-pdf"
+Homepage = "https://dellos-code.github.io/surgical-pdf/"
+Repository = "https://github.com/Dellos-code/surgical-pdf"
+Documentation = "https://github.com/Dellos-code/surgical-pdf/blob/main/docs/PATCH_SPEC.md"
 Issues = "https://github.com/Dellos-code/surgical-pdf/issues"
+"Commercial License" = "https://github.com/Dellos-code/surgical-pdf/blob/main/COMMERCIAL_LICENSE.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 addopts = "-ra"
 markers = [
     "chrome: needs headless Chrome/Chromium (and KaTeX for math)",
