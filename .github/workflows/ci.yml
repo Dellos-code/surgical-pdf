@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: System fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-liberation fonts-dejavu-core
+
+      - name: Install
+        run: python -m pip install -e ".[dev,mcp]"
+
+      - name: Cache KaTeX
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/surgical-pdf/katex
+          key: katex-0.16.22
+
+      - name: Fetch KaTeX and check the toolchain
+        run: |
+          surgical-pdf fetch-katex
+          surgical-pdf doctor
+
+      - name: Lint
+        run: ruff check src tests examples scripts
+
+      - name: Unit + synthetic end-to-end tests
+        run: pytest -q --timeout 600
+
+      - name: Demo end to end (generate -> apply -> pixel verify)
+        run: bash examples/run_demo.sh
+
+      - name: Upload demo output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-${{ matrix.python-version }}
+          path: build/demo/
+          if-no-files-found: ignore
+
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyMuPDF (PDF text extraction for the audit)
+        run: python -m pip install "pymupdf>=1.24,<2.0"
+      - name: Leak audit over every tracked file
+        run: python scripts/leak_audit.py

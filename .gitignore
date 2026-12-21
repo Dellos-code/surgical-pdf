@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# surgical-pdf outputs
+*.patched.pdf
+*.surgical.json
+*.fixed.pdf
+*_guide.png
+*_crop.png
+!docs/images/*.png
+previews/
+work/
+
+# editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# local environment
+.env
+.claude/settings.local.json
