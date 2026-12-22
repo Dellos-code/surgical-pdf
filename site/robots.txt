@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dellos-code.github.io/surgical-pdf/sitemap.xml

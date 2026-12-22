@@ -11,7 +11,7 @@ extracted text, metadata and outline; PNGs through their text chunks):
 * runs of Greek words (three or more Greek letters in a row): the project ships English text only,
   single Greek letters used as math symbols are fine;
 * e-mail addresses (only the commit trailer address, plus the published licensing contact in
-  COMMERCIAL_LICENSE.md, are allowed);
+  COMMERCIAL_LICENSE.md and site/index.html, are allowed);
 * absolute home-directory paths of a named user (``/home/<name>/``, ``/Users/<name>/``).
 """
 
@@ -46,8 +46,9 @@ GREEK_WORD = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]{3,}")
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 HOME_PATH = re.compile(r"(?:/home|/Users)/(?!runner\b|user\b|USER\b|<)[A-Za-z0-9._-]+/")
 EMAIL_ALLOW = re.compile(r"^(?:noreply@anthropic\.com)$")
-# intentionally published contact addresses (base64), allowed only in the named file
-EMAIL_ALLOW_IN = {"COMMERCIAL_LICENSE.md": {base64.b64decode("aWRlbGxvczE5OTlAZ21haWwuY29t").decode()}}
+# intentionally published contact addresses (base64), allowed only in the named files
+_LICENSING = base64.b64decode("aWRlbGxvczE5OTlAZ21haWwuY29t").decode()
+EMAIL_ALLOW_IN = {"COMMERCIAL_LICENSE.md": {_LICENSING}, "site/index.html": {_LICENSING}}
 # single-letter math symbols: lower-case alpha..omega, a few capitals and variants, nabla
 MATH_GREEK = (
     {chr(c) for c in range(0x3B1, 0x3CA)}

@@ -1,0 +1,107 @@
+# Publishes surgical-pdf to PyPI with Trusted Publishing (OIDC): no API token is stored anywhere.
+# It works once the publisher is registered on pypi.org; the exact values are in docs/DISTRIBUTION.md.
+# Until then the "publish" job fails with "invalid-publisher" and nothing is uploaded.
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The release tag must match the package version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::release tag $TAG does not match version $version in pyproject.toml"
+            exit 1
+          fi
+
+      - name: System fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-liberation fonts-dejavu-core
+
+      - name: Install
+        run: |
+          python -m pip install -e ".[dev,mcp]"
+          surgical-pdf fetch-katex
+          surgical-pdf doctor
+
+      - name: Lint
+        run: ruff check src tests examples scripts
+
+      - name: Tests
+        run: pytest -q --timeout 600
+
+      - name: Leak audit
+        run: python scripts/leak_audit.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build and check the wheel and sdist
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Smoke-test the wheel
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install "$(ls dist/*.whl)[mcp]"
+          /tmp/smoke/bin/surgical-pdf --version
+          /tmp/smoke/bin/surgical-pdf-mcp --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [gate, build]
+    # a manual run may publish only from main or from a version tag
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/surgical-pdf/
+    permissions:
+      id-token: write  # the OIDC identity PyPI checks; this job runs no code from the repository
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

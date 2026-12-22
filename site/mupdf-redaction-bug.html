@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyMuPDF 2.x redaction shifts the rest of the line (MuPDF 1.28.5+)</title>
+<meta name="description" content="After apply_redactions(), PyMuPDF 2.0 to 2.3 move the remaining text left by the width of the first removed glyph. Affected versions, a 10-line reproduction and a workaround.">
+<link rel="canonical" href="https://dellos-code.github.io/surgical-pdf/mupdf-redaction-bug.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="surgical-pdf">
+<meta property="og:title" content="PyMuPDF 2.x redaction shifts the rest of the line (MuPDF 1.28.5+)">
+<meta property="og:description" content="After apply_redactions(), PyMuPDF 2.0 to 2.3 move the remaining text left by the width of the first removed glyph. Affected versions, a 10-line reproduction and a workaround.">
+<meta property="og:url" content="https://dellos-code.github.io/surgical-pdf/mupdf-redaction-bug.html">
+<meta property="og:image" content="https://dellos-code.github.io/surgical-pdf/og-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A figure in a PDF before and after the edit: the arrow now points towards the minimum, everything else is identical.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PyMuPDF 2.x redaction shifts the rest of the line (MuPDF 1.28.5+)">
+<meta name="twitter:description" content="After apply_redactions(), PyMuPDF 2.0 to 2.3 move the remaining text left by the width of the first removed glyph. Affected versions, a 10-line reproduction and a workaround.">
+<meta name="twitter:image" content="https://dellos-code.github.io/surgical-pdf/og-preview.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23fff'/%3E%3Cpath d='M7 9h18M7 23h18' stroke='%2315181c' stroke-width='3'/%3E%3Cpath d='M7 16h18' stroke='%239b1c1c' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "PyMuPDF 2.x redaction shifts the text after a removed glyph",
+  "description": "MuPDF 1.28.5 to 1.28.7 lose the advance of the first glyph in every redacted run, so the rest of the line slides left. Versions, reproduction and workaround.",
+  "url": "https://dellos-code.github.io/surgical-pdf/mupdf-redaction-bug.html",
+  "image": "https://dellos-code.github.io/surgical-pdf/images/redaction-pymupdf-2.3.png",
+  "datePublished": "2026-12-21",
+  "author": {"@type": "Person", "name": "Dellos-code", "url": "https://github.com/Dellos-code"},
+  "about": ["PyMuPDF", "MuPDF", "PDF redaction"]
+}
+</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <strong><a href="./">surgical-pdf</a></strong>
+    <nav aria-label="Main">
+      <a href="./#install">Install</a>
+      <a href="./#workflow">Workflow</a>
+      <a href="./#internals">Internals</a>
+      <a href="./#license">License</a>
+      <a href="https://github.com/Dellos-code/surgical-pdf">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<section>
+  <div class="wrap">
+    <div class="narrow">
+      <h1 style="font-size:clamp(1.9rem,4.4vw,2.9rem)">PyMuPDF 2.x redaction shifts the text after a removed glyph</h1>
+      <p class="lede">With PyMuPDF 2.0 to 2.3 (MuPDF 1.28.5 to 1.28.7), redacting text in the middle of a line moves everything after it to the left. PyMuPDF 1.28.2 and earlier do not. Pinning <code>pymupdf&lt;2.0</code> avoids it.</p>
+    </div>
+    <div class="lines" style="margin-top:32px">
+      <div><b>Source line. The blue lines mark where four of the words start.</b>
+        <img class="shot" src="images/redaction-original.png" width="1314" height="104" alt="Signed by Alice Moreau for Northwind Ltd in Lyon, 3 March. Four blue lines mark the start of Signed, for, in Lyon and 3 March."></div>
+      <div><b>Both names redacted with PyMuPDF 1.28.2: every remaining word is where it was.</b>
+        <img class="shot" src="images/redaction-pymupdf-1.28.2.png" width="1314" height="104" loading="lazy" alt="The names are gone; for, in Lyon and 3 March still start at the blue lines."></div>
+      <div><b>The same code with PyMuPDF 2.3: the first gap is too narrow, and the error grows with the second.</b>
+        <img class="shot" src="images/redaction-pymupdf-2.3.png" width="1314" height="104" loading="lazy" alt="The names are gone; for, in Lyon and 3 March now start left of the blue lines, the later ones further left."></div>
+    </div>
+    <p class="muted">The words, the redaction rectangles and the calls are identical; only the installed wheel differs.</p>
+  </div>
+</section>
+
+<section class="desk" aria-labelledby="repro-h">
+  <div class="wrap prose">
+    <h2 id="repro-h">Reproduce it</h2>
+    <div class="copy"><pre tabindex="0" id="repro"><code>import pymupdf
+
+doc = pymupdf.open()
+page = doc.new_page(width=300, height=80)
+page.insert_text((20, 40), "alpha beta gamma", fontname="tiro", fontsize=14)
+
+before = page.search_for("gamma")[0].x0
+page.add_redact_annot(page.search_for("beta")[0], fill=False)
+page.apply_redactions()
+after = page.search_for("gamma")[0].x0
+
+print(pymupdf.VersionBind, pymupdf.VersionFitz, f"moved {after - before:+.2f} pt")</code></pre></div>
+    <div class="scroll"><table>
+      <caption>Output with the Linux wheels from PyPI, measured on 21 December 2026. 2.3 was the newest release.</caption>
+      <thead><tr><th scope="col">PyMuPDF</th><th scope="col">MuPDF</th><th scope="col" class="num">"gamma" moved</th></tr></thead>
+      <tbody>
+        <tr><td>1.24.14</td><td>1.24.11</td><td class="num ok">0.00 pt</td></tr>
+        <tr><td>1.25.5</td><td>1.25.6</td><td class="num ok">0.00 pt</td></tr>
+        <tr><td>1.26.7</td><td>1.26.12</td><td class="num ok">0.00 pt</td></tr>
+        <tr><td>1.27.2.3</td><td>1.27.2</td><td class="num ok">0.00 pt</td></tr>
+        <tr><td>1.28.2</td><td>1.28.2</td><td class="num ok">0.00 pt</td></tr>
+        <tr><td>2.0</td><td>1.28.5</td><td class="num bad">-7.00 pt</td></tr>
+        <tr><td>2.1</td><td>1.28.6</td><td class="num bad">-7.00 pt</td></tr>
+        <tr><td>2.2</td><td>1.28.6</td><td class="num bad">-7.00 pt</td></tr>
+        <tr><td>2.3</td><td>1.28.7</td><td class="num bad">-7.00 pt</td></tr>
+      </tbody>
+    </table></div>
+    <p>MuPDF 1.28.3 and 1.28.4 are not bundled with any PyMuPDF release, so they are untested here.</p>
+  </div>
+</section>
+
+<section aria-labelledby="cause-h">
+  <div class="wrap prose">
+    <h2 id="cause-h">What goes wrong in the content stream</h2>
+    <p>Inside a PDF string, each glyph starts where the previous one ended. Whoever deletes a glyph has to add a kerning adjustment as wide as the glyph, or the rest of the string moves up. Take <code>(ab+cd) Tj</code> in 12 pt Times and redact the <code>+</code>, which is 0.564 em wide:</p>
+    <pre tabindex="0"><code>source         BT /F1 12 Tf 20 30 Td (ab+cd) Tj ET
+MuPDF 1.28.2   q BT/F1 12 Tf 20 30 TD (ab)Tj[-564]TJ (cd)Tj ET Q
+MuPDF 1.28.7   q BT/F1 12 Tf 20 30 TD (ab)Tj (cd)Tj ET Q</code></pre>
+    <p>The <code>[-564]TJ</code> is missing, so <code>cd</code> starts 6.77 pt too far left. In a longer run only the <em>first</em> glyph's advance is lost: in the script above, <code>gamma</code> moves by the width of the <code>b</code> (7.00 pt), not by the width of <code>beta</code>.</p>
+    <div class="scroll"><table>
+      <caption>Which text moves with PyMuPDF 2.x</caption>
+      <thead><tr><th scope="col">Situation</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr><td>Glyphs removed from the middle of a string</td><td>The rest moves left by the advance of the first removed glyph, plus the character spacing (<code>Tc</code>)</td></tr>
+        <tr><td>Several separate runs removed from one line</td><td>The shifts add up</td></tr>
+        <tr><td>Last glyph of a string removed, another string follows directly</td><td>That string moves too</td></tr>
+        <tr><td>Glyphs removed from the start of a string</td><td>Correct; the start position is adjusted</td></tr>
+        <tr><td>Next text is positioned with its own <code>Tm</code> or <code>Td</code></td><td>Correct</td></tr>
+      </tbody>
+    </table></div>
+    <p>This is why it is easy to miss: PDFs that position every word separately look fine, and those that set a whole line as one string do not.</p>
+
+    <h2 style="margin-top:44px">The same releases drop the stroke width of fake-bold text</h2>
+    <p>Word processors imitate a missing bold face with <code>2 Tr</code> (fill and stroke) and a thin line width such as <code>0.4 w</code>. After a redaction, PyMuPDF 2.0 to 2.3 write the <code>2 Tr</code> back but not the <code>w</code>. The stroke falls back to the default of 1 pt, on every such word of the page, including those far from the redaction. With 14 pt text and a 0.4 pt stroke, an untouched word gained 50% more dark pixels at 300 DPI. PyMuPDF 1.28.2 keeps the width.</p>
+  </div>
+</section>
+
+<section class="desk" aria-labelledby="fix-h">
+  <div class="wrap prose">
+    <h2 id="fix-h">Workaround</h2>
+    <p>Pin the version:</p>
+    <div class="copy"><pre tabindex="0"><code>pip install "pymupdf&lt;2.0"</code></pre></div>
+    <p>A pin can be overridden by another package, so it is worth testing the engine itself: run the script above at start-up and stop if the shift is not zero. <a href="./">surgical-pdf</a> runs such a test once per process, before it removes anything, and refuses to edit with an engine that fails. <code>surgical-pdf doctor</code> prints the result as <code>redaction_engine_ok</code>.</p>
+    <h3 style="margin-top:32px">Another case to know about in PyMuPDF 1.28.0 and 1.28.2</h3>
+    <p>If a content stream sets the leading with <code>TL</code> and starts new lines with the <code>'</code> operator, these two releases rewrite the first <code>Td</code> as <code>TD</code>. That operator resets the leading, so the following lines jump by the height of the text position, often off the page. PyMuPDF 1.27.2.3 and 2.x handle it correctly. The start-up test above does not cover this case; surgical-pdf's glyph and pixel checks do, and report the file as failed.</p>
+    <p>If a newer release fixes any of this, please <a href="https://github.com/Dellos-code/surgical-pdf/issues">open an issue</a> and this page will be updated.</p>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>surgical-pdf, AGPL-3.0-only or commercial license</span>
+    <a href="https://github.com/Dellos-code/surgical-pdf">Source</a>
+    <a href="https://github.com/Dellos-code/surgical-pdf/blob/main/docs/PATCH_SPEC.md">Patch spec</a>
+    <a href="https://github.com/Dellos-code/surgical-pdf/issues">Issues</a>
+    <a href="mupdf-redaction-bug.html">MuPDF redaction shift</a>
+  </div>
+</footer>
+</body>
+</html>
